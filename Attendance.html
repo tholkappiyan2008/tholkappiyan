@@ -1,0 +1,109 @@
+import React, { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Wifi, WifiOff, CheckCircle2, Loader2 } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+import { toast } from 'sonner';
+
+export default function AttendanceButton({ user, onAttendanceMarked }) {
+  const [wifiConnected, setWifiConnected] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [marking, setMarking] = useState(false);
+
+  useEffect(() => {
+    checkWifiConnection();
+  }, []);
+
+  const checkWifiConnection = () => {
+    // Simulate Wi-Fi check - in real app would check actual network
+    const isConnected = navigator.onLine;
+    setWifiConnected(isConnected);
+  };
+
+  const markAttendance = async () => {
+    if (!wifiConnected) {
+      toast.error('Wi-Fi connection required');
+      return;
+    }
+
+    setMarking(true);
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      
+      // Check if already marked today
+      const existing = await base44.entities.Attendance.filter({
+        student_id: user.id,
+        date: today
+      });
+
+      if (existing.length > 0) {
+        toast.error('Attendance already marked today');
+        setMarking(false);
+        return;
+      }
+
+      await base44.entities.Attendance.create({
+        student_id: user.id,
+        student_name: user.full_name,
+        date: today,
+        status: 'Present',
+        wifiCheck: true,
+        timestamp: new Date().toISOString(),
+        className: user.className
+      });
+
+      toast.success('Attendance marked successfully!');
+      if (onAttendanceMarked) onAttendanceMarked();
+    } catch (error) {
+      toast.error('Failed to mark attendance');
+    }
+    setMarking(false);
+  };
+
+  return (
+    <Card className="border-2 border-indigo-100">
+      <CardContent className="p-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            {wifiConnected ? (
+              <div className="p-3 bg-green-50 rounded-full">
+                <Wifi className="w-6 h-6 text-green-600" />
+              </div>
+            ) : (
+              <div className="p-3 bg-red-50 rounded-full">
+                <WifiOff className="w-6 h-6 text-red-600" />
+              </div>
+            )}
+            <div>
+              <p className="text-sm text-slate-600">Wi-Fi Status</p>
+              <p className={`font-semibold ${wifiConnected ? 'text-green-600' : 'text-red-600'}`}>
+                {wifiConnected ? 'Connected' : 'Disconnected'}
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={checkWifiConnection}
+            disabled={checking}
+          >
+            {checking ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Check'}
+          </Button>
+        </div>
+
+        <Button
+          className="w-full h-14 text-lg bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 shadow-lg"
+          onClick={markAttendance}
+          disabled={!wifiConnected || marking}
+        >
+          {marking ? (
+            <Loader2 className="w-5 h-5 animate-spin mr-2" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 mr-2" />
+          )}
+          {marking ? 'Marking...' : 'Mark Attendance'}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}

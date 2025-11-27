@@ -1,0 +1,163 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Volume2, VolumeX, AlertCircle } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+import { toast } from 'sonner';
+
+export default function NoiseMonitor({ user }) {
+  const [monitoring, setMonitoring] = useState(false);
+  const [noiseLevel, setNoiseLevel] = useState(0);
+  const [maxNoise, setMaxNoise] = useState(0);
+  const audioContextRef = useRef(null);
+  const analyserRef = useRef(null);
+  const micStreamRef = useRef(null);
+  const animationFrameRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      stopMonitoring();
+    };
+  }, []);
+
+  const startMonitoring = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStreamRef.current = stream;
+
+      audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      analyserRef.current = audioContextRef.current.createAnalyser();
+      const source = audioContextRef.current.createMediaStreamSource(stream);
+      source.connect(analyserRef.current);
+      analyserRef.current.fftSize = 256;
+
+      setMonitoring(true);
+      toast.success('Noise monitoring started');
+      
+      measureNoise();
+    } catch (error) {
+      toast.error('Microphone access denied');
+    }
+  };
+
+  const measureNoise = () => {
+    if (!analyserRef.current) return;
+
+    const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+    analyserRef.current.getByteFrequencyData(dataArray);
+    
+    const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
+    const level = Math.round(average);
+    
+    setNoiseLevel(level);
+    setMaxNoise(prev => Math.max(prev, level));
+
+    // Check if noise level is too high
+    if (level > 120) {
+      sendNoiseAlert(level);
+    }
+
+    animationFrameRef.current = requestAnimationFrame(measureNoise);
+  };
+
+  const sendNoiseAlert = async (level) => {
+    try {
+      await base44.entities.NoiseAlert.create({
+        className: user.className,
+        level: level,
+        timestamp: new Date().toISOString(),
+        acknowledged: false,
+        student_name: user.full_name
+      });
+      
+      toast.warning('High noise alert sent!', {
+        description: `Level: ${level}`
+      });
+    } catch (error) {
+      console.error('Failed to send noise alert:', error);
+    }
+  };
+
+  const stopMonitoring = () => {
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach(track => track.stop());
+    }
+    if (audioContextRef.current) {
+      audioContextRef.current.close();
+    }
+    setMonitoring(false);
+    setNoiseLevel(0);
+    toast.info('Noise monitoring stopped');
+  };
+
+  const getNoiseLevelColor = () => {
+    if (noiseLevel < 60) return 'bg-green-500';
+    if (noiseLevel < 100) return 'bg-yellow-500';
+    return 'bg-red-500';
+  };
+
+  return (
+    <Card className="border-2 border-purple-100">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <Volume2 className="w-5 h-5 text-purple-600" />
+          Noise Monitoring
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {monitoring && (
+          <div className="space-y-3">
+            <div className="bg-slate-50 rounded-lg p-4">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-sm text-slate-600">Current Level</span>
+                <span className="text-2xl font-bold text-slate-800">{noiseLevel}</span>
+              </div>
+              <div className="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${getNoiseLevelColor()}`}
+                  style={{ width: `${Math.min((noiseLevel / 200) * 100, 100)}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-between text-sm bg-purple-50 rounded-lg p-3">
+              <span className="text-slate-600">Max Level:</span>
+              <span className="font-bold text-purple-700">{maxNoise}</span>
+            </div>
+
+            {noiseLevel > 120 && (
+              <div className="flex items-center gap-2 bg-red-50 text-red-700 p-3 rounded-lg text-sm">
+                <AlertCircle className="w-4 h-4" />
+                <span>High noise detected!</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        <Button
+          className={`w-full h-12 text-lg shadow-lg ${
+            monitoring
+              ? 'bg-red-600 hover:bg-red-700'
+              : 'bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800'
+          }`}
+          onClick={monitoring ? stopMonitoring : startMonitoring}
+        >
+          {monitoring ? (
+            <>
+              <VolumeX className="w-5 h-5 mr-2" />
+              Stop Monitoring
+            </>
+          ) : (
+            <>
+              <Volume2 className="w-5 h-5 mr-2" />
+              Start Monitoring
+            </>
+          )}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}

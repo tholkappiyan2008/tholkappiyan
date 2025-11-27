@@ -1,0 +1,58 @@
+{
+  "name": "NoiseAlert",
+  "type": "object",
+  "properties": {
+    "className": {
+      "type": "string",
+      "description": "Class name where noise was detected"
+    },
+    "level": {
+      "type": "number",
+      "description": "Noise level in decibels or arbitrary units"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the noise was detected"
+    },
+    "acknowledged": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the alert has been acknowledged by teacher"
+    },
+    "student_name": {
+      "type": "string",
+      "description": "Name of student who reported"
+    },
+    "teacher_notes": {
+      "type": "string",
+      "description": "Notes added by teacher when acknowledging"
+    },
+    "student_feedback": {
+      "type": "string",
+      "description": "Student explanation for the noise incident"
+    },
+    "feedback_category": {
+      "type": "string",
+      "enum": [
+        "group_work",
+        "assembly",
+        "special_activity",
+        "emergency",
+        "equipment",
+        "discussion",
+        "other"
+      ],
+      "description": "Category of noise incident"
+    },
+    "is_critical": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this was a critical alert"
+    }
+  },
+  "required": [
+    "className",
+    "level"
+  ]
+}

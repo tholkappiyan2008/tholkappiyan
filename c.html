@@ -1,0 +1,251 @@
+import React, { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { base44 } from '@/api/base44Client';
+import { toast } from 'sonner';
+import { Settings, Sun, Sunset, Moon, Clock, Volume2, PartyPopper } from 'lucide-react';
+
+export default function ClassSettingsModal({ open, onClose, className, onSave }) {
+  const [settings, setSettings] = useState({
+    noise_threshold: 60,
+    morning_threshold: 50,
+    afternoon_threshold: 60,
+    evening_threshold: 55,
+    critical_threshold: 80,
+    teacher_email: '',
+    quiet_hours_enabled: false,
+    quiet_hours_start: '09:00',
+    quiet_hours_end: '10:00',
+    quiet_hours_threshold: 40,
+    noisy_activity_active: false,
+    noisy_activity_threshold: 85,
+    noisy_activity_reason: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [existingId, setExistingId] = useState(null);
+
+  useEffect(() => {
+    if (open && className) {
+      loadSettings();
+    }
+  }, [open, className]);
+
+  const loadSettings = async () => {
+    try {
+      const existing = await base44.entities.ClassSettings.filter({ className });
+      if (existing.length > 0) {
+        setSettings({ ...settings, ...existing[0] });
+        setExistingId(existing[0].id);
+      } else {
+        setExistingId(null);
+        setSettings({
+          noise_threshold: 60,
+          morning_threshold: 50,
+          afternoon_threshold: 60,
+          evening_threshold: 55,
+          critical_threshold: 80,
+          teacher_email: '',
+          quiet_hours_enabled: false,
+          quiet_hours_start: '09:00',
+          quiet_hours_end: '10:00',
+          quiet_hours_threshold: 40,
+          noisy_activity_active: false,
+          noisy_activity_threshold: 85,
+          noisy_activity_reason: ''
+        });
+      }
+    } catch (error) {
+      console.error('Failed to load settings:', error);
+    }
+  };
+
+  const handleSave = async () => {
+    setLoading(true);
+    try {
+      const data = { ...settings, className };
+      if (existingId) {
+        await base44.entities.ClassSettings.update(existingId, data);
+      } else {
+        await base44.entities.ClassSettings.create(data);
+      }
+      toast.success('Settings saved');
+      onSave?.();
+      onClose();
+    } catch (error) {
+      toast.error('Failed to save settings');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Settings className="w-5 h-5" />
+            Noise Settings - {className}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label>Default Noise Threshold</Label>
+            <Input
+              type="number"
+              value={settings.noise_threshold}
+              onChange={(e) => setSettings({ ...settings, noise_threshold: Number(e.target.value) })}
+            />
+          </div>
+
+          <div className="border-t pt-4">
+            <p className="text-sm font-medium mb-3">Time-Based Thresholds</p>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs flex items-center gap-1">
+                  <Sun className="w-3 h-3" /> Morning
+                </Label>
+                <Input
+                  type="number"
+                  value={settings.morning_threshold}
+                  onChange={(e) => setSettings({ ...settings, morning_threshold: Number(e.target.value) })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs flex items-center gap-1">
+                  <Sunset className="w-3 h-3" /> Afternoon
+                </Label>
+                <Input
+                  type="number"
+                  value={settings.afternoon_threshold}
+                  onChange={(e) => setSettings({ ...settings, afternoon_threshold: Number(e.target.value) })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs flex items-center gap-1">
+                  <Moon className="w-3 h-3" /> Evening
+                </Label>
+                <Input
+                  type="number"
+                  value={settings.evening_threshold}
+                  onChange={(e) => setSettings({ ...settings, evening_threshold: Number(e.target.value) })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Quiet Hours Section */}
+          <div className="border-t pt-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-blue-600" />
+                <Label className="font-medium">Quiet Hours</Label>
+              </div>
+              <Switch
+                checked={settings.quiet_hours_enabled}
+                onCheckedChange={(checked) => setSettings({ ...settings, quiet_hours_enabled: checked })}
+              />
+            </div>
+            {settings.quiet_hours_enabled && (
+              <div className="bg-blue-50 rounded-lg p-3 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Start Time</Label>
+                    <Input
+                      type="time"
+                      value={settings.quiet_hours_start}
+                      onChange={(e) => setSettings({ ...settings, quiet_hours_start: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">End Time</Label>
+                    <Input
+                      type="time"
+                      value={settings.quiet_hours_end}
+                      onChange={(e) => setSettings({ ...settings, quiet_hours_end: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Quiet Hours Threshold</Label>
+                  <Input
+                    type="number"
+                    value={settings.quiet_hours_threshold}
+                    onChange={(e) => setSettings({ ...settings, quiet_hours_threshold: Number(e.target.value) })}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Noisy Activity Section */}
+          <div className="border-t pt-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <PartyPopper className="w-4 h-4 text-pink-600" />
+                <Label className="font-medium">Noisy Activity Mode</Label>
+              </div>
+              <Switch
+                checked={settings.noisy_activity_active}
+                onCheckedChange={(checked) => setSettings({ ...settings, noisy_activity_active: checked })}
+              />
+            </div>
+            <p className="text-xs text-slate-500">Enable temporarily when expecting loud activities (group work, presentations, etc.)</p>
+            {settings.noisy_activity_active && (
+              <div className="bg-pink-50 rounded-lg p-3 space-y-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Activity Threshold (Higher = More Lenient)</Label>
+                  <Input
+                    type="number"
+                    value={settings.noisy_activity_threshold}
+                    onChange={(e) => setSettings({ ...settings, noisy_activity_threshold: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Activity Reason</Label>
+                  <Input
+                    placeholder="E.g., Group project presentations"
+                    value={settings.noisy_activity_reason}
+                    onChange={(e) => setSettings({ ...settings, noisy_activity_reason: e.target.value })}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="border-t pt-4 space-y-2">
+            <Label className="flex items-center gap-2">
+              <Volume2 className="w-4 h-4" />
+              Critical Alert Threshold
+            </Label>
+            <Input
+              type="number"
+              value={settings.critical_threshold}
+              onChange={(e) => setSettings({ ...settings, critical_threshold: Number(e.target.value) })}
+            />
+            <p className="text-xs text-slate-500">Alerts above this level will trigger email notifications</p>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Teacher Email for Notifications</Label>
+            <Input
+              type="email"
+              placeholder="teacher@school.com"
+              value={settings.teacher_email}
+              onChange={(e) => setSettings({ ...settings, teacher_email: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave} disabled={loading}>
+            {loading ? 'Saving...' : 'Save Settings'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
